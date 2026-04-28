@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BibliotecaBlazor.Client/BibliotecaBlazor.Client.csproj" />
+  <Project Path="BibliotecaBlazor/BibliotecaBlazor.csproj" />
+</Solution>
