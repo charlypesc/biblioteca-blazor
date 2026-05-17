@@ -1,2 +1,0 @@
-C:\Users\Carlos Paredes\source\repos\BibliotecaBlazor\BibliotecaBlazor.Client\obj\Debug\net8.0\staticwebassets.build.json
-C:\Users\Carlos Paredes\source\repos\BibliotecaBlazor\BibliotecaBlazor.Client\obj\Debug\net8.0\staticwebassets.build.json

@@ -1,7 +1,241 @@
 ﻿@page "/"
+@using BlazorBootstrap
+@rendermode InteractiveWebAssembly
+@inject HttpClient Http
 
-<PageTitle>Home</PageTitle>
+<Preload />
 
-<h1>Hello, world!</h1>
+<div class="form-container p-2">
+    <h3>📚 Biblioteca William Wallace</h3>
 
-Welcome to your new app.
+    <EditForm Model="@libroActual" OnValidSubmit="GuardarLibro">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label>Nombre del Libro</label>
+            <InputText @bind-Value="libroActual.NombreLibro" class="form-control" placeholder="Nombre del libro" />
+            <ValidationMessage For="@(() => libroActual.NombreLibro)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Autor</label>
+            <InputText @bind-Value="libroActual.Autor" class="form-control" placeholder="Autor" />
+            <ValidationMessage For="@(() => libroActual.Autor)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Número de Páginas</label>
+            <NumberInput TValue="int" @bind-Value="libroActual.NumPaginas"
+                         Placeholder="Número de páginas" class="form-control" />
+            <ValidationMessage For="@(() => libroActual.NumPaginas)" />
+        </div>
+
+        <div class="mb-3">
+            <label>Fecha de Publicación</label>
+            <DateInput TValue="DateOnly" @bind-Value="libroActual.FechaPublicacion" class="form-control" />
+            <ValidationMessage For="@(() => libroActual.FechaPublicacion)" />
+        </div>
+
+        <div class="d-flex gap-2 justify-content-center mt-3">
+            @if (!modoEdicion)
+            {
+                <Button Type="ButtonType.Submit"
+                        Color="ButtonColor.Success"
+                        Outline="true"
+                        Size="ButtonSize.Large">
+                    💾 Guardar Libro
+                </Button>
+            }
+            else
+            {
+                <Button Type="ButtonType.Submit"
+                        Color="ButtonColor.Warning"
+                        Size="ButtonSize.Medium">
+                    ✏️ Actualizar
+                </Button>
+                <Button Type="ButtonType.Button"
+                        Color="ButtonColor.Secondary"
+                        Size="ButtonSize.Medium"
+                        @onclick="CancelarEdicion">
+                    Cancelar
+                </Button>
+            }
+        </div>
+    </EditForm>
+
+    @if (mostrarAlertaAgregar)
+    {
+        <Alert Color="AlertColor.Success" class="mt-3">✅ Libro agregado correctamente.</Alert>
+    }
+    @if (mostrarAlertaActualizar)
+    {
+        <Alert Color="AlertColor.Warning" class="mt-3">📝 Libro actualizado correctamente.</Alert>
+    }
+    @if (mostrarAlertaEliminar)
+    {
+        <Alert Color="AlertColor.Danger" class="mt-3">🗑️ Libro eliminado correctamente.</Alert>
+    }
+</div>
+
+<div class="tabla-libros table table-light mt-4 p-2">
+    <h4>Lista de Libros</h4>
+
+    @if (listaLibros == null)
+    {
+        <p class="text-center">Cargando...</p>
+    }
+    else if (!listaLibros.Any())
+    {
+        <p class="text-center">No existen libros en la biblioteca actualmente.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Autor</th>
+                    <th>Páginas</th>
+                    <th>Fecha</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var libro in listaLibros)
+                {
+                    <tr @key="libro.Id">
+                        <td>@libro.Id</td>
+                        <td>@libro.NombreLibro</td>
+                        <td>@libro.Autor</td>
+                        <td>@libro.NumPaginas</td>
+                        <td>@libro.FechaPublicacion.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <Button Color="ButtonColor.Warning"
+                                    Size="ButtonSize.Medium"
+                                    @onclick="() => EditarLibro(libro)">
+                                Editar
+                            </Button>
+                            <Button Color="ButtonColor.Danger"
+                                    Outline="true"
+                                    Size="ButtonSize.Medium"
+                                    @onclick="() => EliminarLibro(libro.Id)">
+                                Eliminar
+                            </Button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Inject] BlazorBootstrap.PreloadService PreloadService { get; set; } = default!;
+
+    private List<Libro>? listaLibros;
+    private Libro libroActual = new Libro();
+    private bool modoEdicion = false;
+
+    private bool mostrarAlertaAgregar = false;
+    private bool mostrarAlertaActualizar = false;
+    private bool mostrarAlertaEliminar = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarLibros();
+    }
+
+    private async Task CargarLibros()
+    {
+        listaLibros = await Http.GetFromJsonAsync<List<Libro>>("api/Libro");
+    }
+
+    private async Task GuardarLibro()
+    {
+        if (modoEdicion)
+            await ActualizarLibro();
+        else
+            await AgregarLibro();
+    }
+
+    private async Task AgregarLibro()
+    {
+        PreloadService.Show(SpinnerColor.Light, "Guardando libro...");
+        await Task.Delay(3000);
+
+        var response = await Http.PostAsJsonAsync("api/Libro", libroActual);
+
+        PreloadService.Hide();
+
+        if (response.IsSuccessStatusCode)
+        {
+            libroActual = new Libro();
+            await CargarLibros();
+            mostrarAlertaAgregar = true;
+            StateHasChanged();
+            await Task.Delay(3000);
+            mostrarAlertaAgregar = false;
+        }
+    }
+
+    private void EditarLibro(Libro libro)
+    {
+        libroActual = new Libro
+        {
+            Id = libro.Id,
+            NombreLibro = libro.NombreLibro,
+            Autor = libro.Autor,
+            NumPaginas = libro.NumPaginas,
+            FechaPublicacion = libro.FechaPublicacion
+        };
+        modoEdicion = true;
+    }
+
+    private async Task ActualizarLibro()
+    {
+        PreloadService.Show(SpinnerColor.Light, "Actualizando libro...");
+        await Task.Delay(3000);
+
+        var response = await Http.PutAsJsonAsync($"api/Libro/{libroActual.Id}", libroActual);
+
+        PreloadService.Hide();
+
+        if (response.IsSuccessStatusCode)
+        {
+            libroActual = new Libro();
+            modoEdicion = false;
+            await CargarLibros();
+            mostrarAlertaActualizar = true;
+            StateHasChanged();
+            await Task.Delay(3000);
+            mostrarAlertaActualizar = false;
+        }
+    }
+
+    private void CancelarEdicion()
+    {
+        libroActual = new Libro();
+        modoEdicion = false;
+    }
+
+    private async Task EliminarLibro(int id)
+    {
+        PreloadService.Show(BlazorBootstrap.SpinnerColor.Light, "Eliminando libro...");
+        await Task.Delay(2000);
+
+        var response = await Http.DeleteAsync($"api/Libro/{id}");
+
+        PreloadService.Hide();
+
+        if (response.IsSuccessStatusCode)
+        {
+            await CargarLibros();
+            mostrarAlertaEliminar = true;
+            StateHasChanged();
+            await Task.Delay(3000);
+            mostrarAlertaEliminar = false;
+        }
+    }
+}

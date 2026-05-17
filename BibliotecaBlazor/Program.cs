@@ -1,7 +1,7 @@
 using BibliotecaBlazor.Components;
 using BibliotecaBlazor.Context;
 using Microsoft.EntityFrameworkCore;
-
+using BlazorBootstrap;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -10,12 +10,16 @@ builder.Services.AddRazorComponents()
 
 
 //registramo el http
-builder.Services.AddHttpClient();
+builder.Services.AddScoped(sp => new HttpClient
+{
+    BaseAddress = new Uri("https://localhost:7200/")
+});
 builder.Services.AddControllers();
 builder.Services.AddDbContext<LibroDBContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("BibliotecaDB")));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddBlazorBootstrap();
 var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
